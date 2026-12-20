@@ -1,0 +1,51 @@
+name: CI - Integration & Protocol
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  protocol-and-integration:
+    name: Protocol & Cross-Component Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run integration test suite
+        env:
+          PYTHONPATH: backend
+        run: pytest tests/integration -v
+
+  receiver-integration-check:
+    name: Windows Receiver Build & Test Check
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build and test receiver
+        run: |
+          dotnet build windows/UniPlay.sln --configuration Release
+          dotnet test tests/receiver/UniPlay.Receiver.Tests.csproj --configuration Release --no-build

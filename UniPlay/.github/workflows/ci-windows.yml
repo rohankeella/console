@@ -1,0 +1,49 @@
+name: CI - Windows Receiver (.NET 8)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "protocol/**"
+      - "tests/receiver/**"
+      - ".github/workflows/ci-windows.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "protocol/**"
+      - "tests/receiver/**"
+      - ".github/workflows/ci-windows.yml"
+  workflow_dispatch:
+
+jobs:
+  build-test-publish:
+    name: Build, Test & Publish UniPlayReceiver
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore solution
+        run: dotnet restore windows/UniPlay.sln
+
+      - name: Build solution (Release)
+        run: dotnet build windows/UniPlay.sln --configuration Release --no-restore
+
+      - name: Run receiver unit tests
+        run: dotnet test tests/receiver/UniPlay.Receiver.Tests.csproj --configuration Release --verbosity normal
+
+      - name: Publish UniPlayReceiver
+        run: dotnet publish windows/UniPlayReceiver/UniPlayReceiver.csproj --configuration Release --no-build --output artifacts/UniPlayReceiver
+
+      - name: Upload UniPlayReceiver artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uniplay-windows-receiver
+          path: artifacts/UniPlayReceiver

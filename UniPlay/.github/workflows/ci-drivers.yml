@@ -1,0 +1,32 @@
+name: CI - Windows VHID Driver
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "drivers/**"
+      - ".github/workflows/ci-drivers.yml"
+  pull_request:
+    paths:
+      - "drivers/**"
+      - ".github/workflows/ci-drivers.yml"
+  workflow_dispatch:
+
+jobs:
+  validate-driver:
+    name: Validate VHID Driver Artifacts
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run driver validation script
+        shell: pwsh
+        run: ./drivers/windows-vhid/build.ps1 -Configuration Release -Platform x64
+
+      - name: Upload driver package files
+        uses: actions/upload-artifact@v4
+        with:
+          name: uniplay-windows-vhid
+          path: drivers/windows-vhid
