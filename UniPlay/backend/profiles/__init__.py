@@ -1,1 +1,0 @@
-"""Controller profile domain module."""
