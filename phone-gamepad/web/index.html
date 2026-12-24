@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#23262f">
+<link rel="manifest" href="manifest.json">
+<title>Phone Gamepad</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{height:100%;overflow:hidden;background:#23262f;color:#eceef2;font:600 16px system-ui,sans-serif}
+button{position:absolute;border:0;background:#3a3f4d;color:inherit;font:inherit;border-radius:14px;box-shadow:0 4px 0 #161820}
+button.on{transform:translateY(3px);box-shadow:0 1px 0 #161820;filter:brightness(1.6)}
+.sh{width:17vw;height:15vh;top:3vh}
+[data-b=lt]{left:3vw}[data-b=lb]{left:22vw}[data-b=rb]{right:22vw}[data-b=rt]{right:3vw}
+.r{width:17vh;height:17vh;border-radius:50%;font-size:6vh}
+[data-b=y]{right:12vw;top:22vh;color:#f5c542}[data-b=a]{right:12vw;top:52vh;color:#6fcf72}
+[data-b=x]{right:calc(12vw + 17vh);top:37vh;color:#5aa9f5}[data-b=b]{right:calc(12vw - 17vh);top:37vh;color:#f0645a}
+.d{width:13vh;height:13vh}
+[data-b=up]{left:29vw;top:53vh}[data-b=down]{left:29vw;top:81vh}
+[data-b=left]{left:calc(29vw - 14vh);top:67vh}[data-b=right]{left:calc(29vw + 14vh);top:67vh}
+.m{width:11vw;height:10vh;top:24vh;font-size:13px}
+[data-b=back]{left:38vw}[data-b=start]{right:38vw}
+.t{width:13vh;height:13vh;border-radius:50%;font-size:13px;top:80vh}
+[data-b=l3]{left:4vw}[data-b=r3]{right:3vw}
+.stick{position:absolute;width:42vh;height:42vh;border-radius:50%;background:#1a1c24}
+.stick i{position:absolute;width:46%;height:46%;left:27%;top:27%;border-radius:50%;background:#4a5063}
+#ls{left:4vw;top:23vh}#rs{right:28vw;top:56vh}
+#st{position:absolute;top:19vh;left:50%;transform:translateX(-50%);font-size:12px;white-space:nowrap;color:#aab0bd}
+#st.ok{color:#6fcf72}
+#edit{position:absolute;top:3vh;left:50%;transform:translateX(-50%);width:auto;height:auto;padding:6px 12px;font-size:12px;background:#2c303b;box-shadow:none;color:#aab0bd}
+
+/* Hidden controls vanish while playing, and show faded while editing so they can be shown again */
+.hid{display:none}
+body.editing .hid{display:block;opacity:.25}
+body.editing #st, body.editing #edit{display:none}
+body.editing [data-b], body.editing .stick{outline:2px dashed #6b7286;outline-offset:2px}
+body.editing .sel{outline:3px solid #f5c542!important}
+
+#panel{display:none;position:absolute;left:50%;top:2vh;transform:translateX(-50%);z-index:10;
+  background:#15171ecc;border:1px solid #3a3f4d;border-radius:12px;padding:6px 8px;font-size:13px;
+  flex-direction:column;gap:6px;max-width:96vw}
+#panel.bottom{top:auto;bottom:2vh}
+body.editing #panel{display:flex}
+#panel *{touch-action:manipulation}
+#panel .row{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+#panel button{position:static;padding:7px 10px;border-radius:8px;font-size:13px;box-shadow:none;background:#3a3f4d;white-space:nowrap}
+#panel button.main{background:#2f6fd6}
+#panel button:disabled{opacity:.35}
+#panel select{font:inherit;font-size:13px;padding:6px;border-radius:8px;background:#23262f;color:#eceef2;border:1px solid #4a5063;max-width:34vw}
+#selName{min-width:84px;color:#f5c542}
+#toast{position:absolute;left:50%;top:45vh;transform:translateX(-50%);background:#000c;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<button class="sh" data-b="lt">LT</button><button class="sh" data-b="lb">LB</button>
+<button class="sh" data-b="rb">RB</button><button class="sh" data-b="rt">RT</button>
+<button class="m" data-b="back">Back</button><button class="m" data-b="start">Start</button>
+<button class="r" data-b="y">Y</button><button class="r" data-b="x">X</button>
+<button class="r" data-b="b">B</button><button class="r" data-b="a">A</button>
+<button class="d" data-b="up">▲</button><button class="d" data-b="left">◀</button>
+<button class="d" data-b="right">▶</button><button class="d" data-b="down">▼</button>
+<button class="t" data-b="l3">L3</button><button class="t" data-b="r3">R3</button>
+<div class="stick" id="ls"><i></i></div><div class="stick" id="rs"><i></i></div>
+<div id="st">Connecting</div>
+<button id="edit">✎ Edit layout</button>
+
+<div id="panel">
+  <div class="row">
+    <span id="selName">Tap a control</span>
+    <button id="smaller">− Size</button><button id="bigger">+ Size</button>
+    <button id="hide">Hide</button>
+    <button id="move" title="Move this panel">⇅</button>
+  </div>
+  <div class="row">
+    <select id="layoutSel"></select>
+    <button id="save" class="main">Save</button><button id="saveAs">Save as…</button>
+    <button id="del">Delete</button><button id="reset">Reset</button><button id="done">Done</button>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+// ---------- Connection to the PC ----------
+const state={buttons:new Set(),ls:[0,0],rs:[0,0]};
+let ws, queued=false, retry=1000, rumbleTimer=null, editing=false;
+function send(){
+  if(ws&&ws.readyState===1) ws.send(JSON.stringify({buttons:[...state.buttons],ls:state.ls,rs:state.rs}));
+}
+// Sticks send at most once per screen frame; buttons send at once.
+function sendSoon(){
+  if(queued) return;
+  queued=true;
+  requestAnimationFrame(()=>{queued=false;send()});
+}
+function status(text,ok){st.textContent=text;st.classList.toggle('ok',!!ok)}
+function rumble(strength){
+  clearInterval(rumbleTimer);rumbleTimer=null;
+  if(!navigator.vibrate) return;
+  if(strength>0){navigator.vibrate(1000);rumbleTimer=setInterval(()=>navigator.vibrate(1000),900)}
+  else navigator.vibrate(0);
+}
+function connect(){
+  ws=new WebSocket(`ws://${location.host}/ws`);
+  ws.onopen=()=>{status('Connected');retry=1000;send();if(!layoutsLoaded) loadLayouts()};
+  ws.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.player) status(`Player ${m.player}`,true);
+    if(m.full){status('4 players already connected');retry=5000}
+    if('rumble' in m) rumble(m.rumble);
+  };
+  ws.onclose=()=>{
+    rumble(0);
+    if(!st.textContent.startsWith('4 players')) status('Not connected. Check Wi-Fi/USB and the PC server.');
+    setTimeout(connect,retry);
+  };
+}
+
+function full(){
+  if(!document.fullscreenElement)
+    document.documentElement.requestFullscreen?.().then(()=>screen.orientation.lock('landscape')).catch(()=>{});
+  navigator.wakeLock?.request('screen').catch(()=>{});
+}
+addEventListener('pointerup',full);
+
+// ---------- Layouts ----------
+// A layout stores, per control: centre position (cx, cy as a share of screen width/height),
+// size multiplier (s) and hidden. Controls not in the layout stay where the default design puts them.
+const controls=[...document.querySelectorAll('[data-b],.stick')];
+const cid=el=>el.dataset.b||el.id;
+let defaults={}, layouts={}, current='Default', work={}, selected=null, dirty=false, layoutsLoaded=false;
+const clone=o=>JSON.parse(JSON.stringify(o||{}));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+function measure(){
+  const W=innerWidth,H=innerHeight;
+  controls.forEach(el=>{el.style.cssText=''});
+  controls.forEach(el=>{
+    const r=el.getBoundingClientRect();
+    defaults[cid(el)]={cx:(r.left+r.width/2)/W,cy:(r.top+r.height/2)/H,w:r.width,h:r.height,
+                       f:parseFloat(getComputedStyle(el).fontSize)};
+  });
+}
+function place(el){
+  const k=cid(el),d=defaults[k],o=work[k]||{},W=innerWidth,H=innerHeight;
+  const s=o.s??1,w=d.w*s,h=d.h*s,cx=o.cx??d.cx,cy=o.cy??d.cy;
+  Object.assign(el.style,{left:(cx*W-w/2)+'px',top:(cy*H-h/2)+'px',right:'auto',
+    width:w+'px',height:h+'px',fontSize:(d.f*s)+'px'});
+  el.classList.toggle('hid',!!o.hidden);
+}
+function applyLayout(){controls.forEach(place)}
+addEventListener('resize',()=>{measure();applyLayout()});
+
+async function loadLayouts(){
+  try{
+    const r=await fetch('/layouts');
+    layouts=(await r.json()).layouts||{};
+    layoutsLoaded=true;
+  }catch(e){return}
+  const saved=store.get('layout');
+  current=(saved&&layouts[saved])?saved:'Default';
+  if(!editing){work=clone(layouts[current]?.controls);applyLayout()}
+  fillSelect();
+}
+function fillSelect(){
+  layoutSel.innerHTML='';
+  ['Default',...Object.keys(layouts).sort()].forEach(n=>{
+    const o=document.createElement('option');o.value=o.textContent=n;layoutSel.appendChild(o);
+  });
+  layoutSel.value=current;
+  del.disabled=current==='Default';
+}
+function toast(t){toastEl.textContent=t;toastEl.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.classList.remove('show'),1500)}
+const toastEl=document.getElementById('toast');
+
+// ---------- Edit mode ----------
+function entry(k){const d=defaults[k];return work[k]??={cx:d.cx,cy:d.cy,s:1,hidden:false}}
+function select(el){
+  selected?.classList.remove('sel');selected=el;el?.classList.add('sel');
+  selName.textContent=el?el.textContent.trim()||cid(el).toUpperCase():'Tap a control';
+  if(el) hide.textContent=work[cid(el)]?.hidden?'Show':'Hide';
+}
+let drag=null;
+function dragStart(e,el){
+  select(el);
+  const r=el.getBoundingClientRect();
+  drag={id:e.pointerId,el,dx:e.clientX-(r.left+r.width/2),dy:e.clientY-(r.top+r.height/2)};
+}
+function dragMove(e,el){
+  if(!drag||drag.id!==e.pointerId) return;
+  const o=entry(cid(el));
+  o.cx=clamp((e.clientX-drag.dx)/innerWidth,0,1);
+  o.cy=clamp((e.clientY-drag.dy)/innerHeight,0,1);
+  place(el);dirty=true;
+}
+function dragEnd(e){if(drag&&drag.id===e.pointerId) drag=null}
+
+function startEditing(){
+  releaseAll.forEach(f=>f());
+  editing=true;document.body.classList.add('editing');
+  fillSelect();select(null);dirty=false;
+}
+function stopEditing(){
+  if(dirty&&!confirm('Discard unsaved changes?')) return;
+  editing=false;document.body.classList.remove('editing');select(null);
+  work=clone(layouts[current]?.controls);applyLayout();dirty=false;
+}
+async function saveLayout(name){
+  try{
+    const r=await fetch('/layouts/'+encodeURIComponent(name),{method:'PUT',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({controls:work})});
+    if(!r.ok) throw 0;
+  }catch(e){toast('Could not save. Is the PC server running?');return false}
+  layouts[name]={controls:clone(work)};current=name;store.set('layout',name);
+  dirty=false;fillSelect();toast(`Saved "${name}"`);return true;
+}
+function askName(){
+  const n=(prompt('Name this layout (for example: Racing, Rohan):')||'').trim().slice(0,30);
+  if(!n) return null;
+  if(n.toLowerCase()==='default'){alert('Pick another name');return null}
+  if(layouts[n]&&!confirm(`Replace the layout "${n}"?`)) return null;
+  return n;
+}
+
+document.getElementById('edit').onclick=startEditing;
+done.onclick=stopEditing;
+smaller.onclick=()=>{if(!selected) return toast('Tap a control first');const o=entry(cid(selected));o.s=Math.round(clamp(o.s-0.1,0.5,2.5)*10)/10;place(selected);dirty=true};
+bigger.onclick=()=>{if(!selected) return toast('Tap a control first');const o=entry(cid(selected));o.s=Math.round(clamp(o.s+0.1,0.5,2.5)*10)/10;place(selected);dirty=true};
+hide.onclick=()=>{if(!selected) return toast('Tap a control first');const o=entry(cid(selected));o.hidden=!o.hidden;place(selected);select(selected);dirty=true};
+move.onclick=()=>panel.classList.toggle('bottom');
+reset.onclick=()=>{if(!confirm('Put every control back to the default position?')) return;work={};applyLayout();select(null);dirty=true};
+save.onclick=()=>{if(current==='Default'){const n=askName();if(n) saveLayout(n)}else saveLayout(current)};
+saveAs.onclick=()=>{const n=askName();if(n) saveLayout(n)};
+del.onclick=async()=>{
+  if(current==='Default'||!confirm(`Delete the layout "${current}"?`)) return;
+  try{await fetch('/layouts/'+encodeURIComponent(current),{method:'DELETE'})}catch(e){return toast('Could not delete')}
+  delete layouts[current];current='Default';store.set('layout','Default');
+  work={};applyLayout();dirty=false;fillSelect();toast('Deleted');
+};
+layoutSel.onchange=()=>{
+  if(dirty&&!confirm('Discard unsaved changes?')){layoutSel.value=current;return}
+  current=layoutSel.value;store.set('layout',current);
+  work=clone(layouts[current]?.controls);applyLayout();select(null);dirty=false;fillSelect();
+};
+
+// ---------- Controls ----------
+const releaseAll=[];
+document.querySelectorAll('[data-b]').forEach(el=>{
+  const set=on=>{
+    if(state.buttons.has(el.dataset.b)===on) return;
+    el.classList.toggle('on',on);
+    state.buttons[on?'add':'delete'](el.dataset.b);
+    if(on) navigator.vibrate?.(12);
+    send();
+  };
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);if(editing) return dragStart(e,el);set(true)};
+  el.onpointermove=e=>{if(editing) dragMove(e,el)};
+  el.onpointerup=el.onpointercancel=e=>{if(editing) return dragEnd(e);set(false)};
+  releaseAll.push(()=>set(false));
+});
+
+document.querySelectorAll('.stick').forEach(el=>{
+  const knob=el.firstElementChild;
+  let id=null;
+  const move=e=>{
+    if(e.pointerId!==id) return;
+    const r=el.getBoundingClientRect(), R=r.width/2;
+    let x=(e.clientX-r.left-R)/R, y=(e.clientY-r.top-R)/R;
+    const d=Math.hypot(x,y);
+    if(d>1){x/=d;y/=d}
+    state[el.id]=[x,-y];
+    knob.style.transform=`translate(${x*60}%,${y*60}%)`;
+    sendSoon();
+  };
+  const reset=()=>{id=null;state[el.id]=[0,0];knob.style.transform='';send()};
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);if(editing) return dragStart(e,el);id=e.pointerId;move(e)};
+  el.onpointermove=e=>{if(editing) return dragMove(e,el);move(e)};
+  el.onpointerup=el.onpointercancel=e=>{if(editing) return dragEnd(e);if(e.pointerId===id) reset()};
+  releaseAll.push(reset);
+});
+// Switching apps or locking the phone releases everything, so nothing stays held in the game.
+document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAll.forEach(f=>f());rumble(0)}});
+oncontextmenu=e=>e.preventDefault();
+
+measure();applyLayout();
+connect();loadLayouts();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
